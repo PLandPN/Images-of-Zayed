@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>410 Gone | الرابط غير صالح</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --card-bg: rgba(15, 23, 42, 0.78);
+      --card-border: rgba(148, 163, 184, 0.14);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent-blue: #38bdf8;
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.35);
+      --success: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* خلفية شبكية متحركة */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .bg-glow {
+      position: fixed;
+      width: 520px;
+      height: 520px;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.22;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--accent-blue);
+      transition: background 0.8s ease;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    body.error-state .bg-glow {
+      background: var(--danger);
+      opacity: 0.18;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 540px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 32px 28px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7);
+      transition: border-color 0.4s ease;
+    }
+
+    body.error-state .card {
+      border-color: var(--danger-border);
+    }
+
+    /* شاشة التحقق المبدئية */
+    #loading-view {
+      text-align: center;
+      padding: 20px 0;
+    }
+
+    .radar-spinner {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 24px;
+      position: relative;
+    }
+
+    .radar-spinner::before,
+    .radar-spinner::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 3px solid transparent;
+    }
+
+    .radar-spinner::before {
+      border-top-color: var(--accent-blue);
+      border-right-color: var(--accent-blue);
+      animation: spin 0.9s linear infinite;
+    }
+
+    .radar-spinner::after {
+      inset: 10px;
+      border-bottom-color: rgba(56, 189, 248, 0.45);
+      animation: spin-reverse 1.3s linear infinite;
+    }
+
+    .loading-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .loading-step {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      min-height: 24px;
+      transition: color 0.3s ease;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(148, 163, 184, 0.14);
+      border-radius: 999px;
+      margin-top: 22px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      border-radius: 999px;
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
+    }
+
+    .progress-bar.fail {
+      background: var(--danger);
+    }
+
+    /* شاشة الخطأ */
+    #error-view {
+      display: none;
+    }
+
+    .card.shake {
+      animation: shake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: #fca5a5;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+      direction: ltr;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+      animation: pulse-red 1.8s infinite;
+    }
+
+    .node-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      direction: ltr;
+    }
+
+    /* أيقونة الخطأ المتحركة */
+    .icon-wrapper {
+      width: 82px;
+      height: 82px;
+      margin: 0 auto 20px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      animation: ring-breathe 2.6s ease-in-out infinite;
+    }
+
+    .error-svg {
+      width: 44px;
+      height: 44px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .draw-circle {
+      stroke: var(--danger);
+      stroke-width: 2.2;
+      fill: none;
+      stroke-dasharray: 150;
+      stroke-dashoffset: 150;
+      animation: draw 0.7s ease forwards 0.1s;
+    }
+
+    .draw-cross {
+      stroke: var(--danger);
+      stroke-width: 2.4;
+      stroke-linecap: round;
+      stroke-dasharray: 40;
+      stroke-dashoffset: 40;
+      animation: draw 0.45s ease forwards 0.55s;
+    }
+
+    .error-heading {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .error-heading h1 {
+      font-size: 1.55rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+
+    .error-heading p {
+      font-size: 0.94rem;
+      line-height: 1.75;
+      color: var(--text-muted);
+    }
+
+    /* جدول بيانات الجلسة */
+    .meta-box {
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.12);
+      font-size: 0.87rem;
+      gap: 12px;
+    }
+
+    .meta-row:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .meta-row:first-child {
+      padding-top: 2px;
+    }
+
+    .meta-label {
+      color: var(--text-muted);
+    }
+
+    .meta-value {
+      font-weight: 600;
+      color: var(--text-main);
+      text-align: left;
+    }
+
+    .meta-value.mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      direction: ltr;
+    }
+
+    .meta-value.danger-text {
+      color: #f87171;
+    }
+
+    /* الأزرار */
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      flex: 1;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-primary {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--danger-border);
+      color: #fecaca;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.24);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .btn-secondary {
+      background: rgba(148, 163, 184, 0.08);
+      border-color: rgba(148, 163, 184, 0.18);
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(148, 163, 184, 0.16);
+      transform: translateY(-1px);
+    }
+
+    .mini-spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(254, 202, 202, 0.35);
+      border-top-color: #fecaca;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    /* التفاصيل التقنية القابلة للفتح */
+    .tech-toggle {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.83rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      padding: 6px;
+      transition: color 0.2s ease;
+    }
+
+    .tech-toggle:hover {
+      color: var(--text-main);
+    }
+
+    .tech-toggle svg {
+      width: 15px;
+      height: 15px;
+      transition: transform 0.3s ease;
+    }
+
+    .tech-toggle.open svg {
+      transform: rotate(180deg);
+    }
+
+    .tech-drawer {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.35s ease;
+    }
+
+    .tech-drawer.open {
+      max-height: 260px;
+    }
+
+    .terminal-log {
+      margin-top: 12px;
+      background: #020617;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 12px;
+      padding: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      line-height: 1.75;
+      color: #94a3b8;
+      direction: ltr;
+      text-align: left;
+      overflow-x: auto;
+    }
+
+    .terminal-log .k { color: #38bdf8; }
+    .terminal-log .v-err { color: #f87171; }
+    .terminal-log .v-str { color: #e2e8f0; }
+
+    .footer-note {
+      text-align: center;
+      margin-top: 18px;
+      font-size: 0.76rem;
+      color: rgba(148, 163, 184, 0.6);
+      font-family: 'JetBrains Mono', monospace;
+      direction: ltr;
+    }
+
+    /* إشعار منبثق (Toast) */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #f8fafc;
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 50;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .toast.error-toast {
+      border-color: var(--danger-border);
+      background: #2a1215;
+      color: #fecaca;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spin-reverse {
+      to { transform: rotate(-360deg); }
+    }
+    @keyframes pulse-red {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+      70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    @keyframes ring-breathe {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.09); opacity: 0.45; }
+    }
+    @keyframes draw {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes shake {
+      10%, 90% { transform: translate3d(-2px, 0, 0); }
+      20%, 80% { transform: translate3d(4px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-5px, 0, 0); }
+      40%, 60% { transform: translate3d(5px, 0, 0); }
+    }
+
+    @media (max-width: 480px) {
+      .card { padding: 24px 18px; }
+      .actions { flex-direction: column; }
+      .error-heading h1 { font-size: 1.35rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <main class="container">
+    <section class="card" id="main-card">
+      <!-- المرحلة الأولى: التحقق الوهمي -->
+      <div id="loading-view">
+        <div class="radar-spinner"></div>
+        <div class="loading-title">جاري التحقق من الرابط...</div>
+        <div class="loading-step" id="loading-step">إنشاء اتصال آمن بالخادم...</div>
+        <div class="progress-track">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+      </div>
+
+      <!-- المرحلة الثانية: شاشة الخطأ -->
+      <div id="error-view">
+        <div class="top-bar">
+          <div class="status-pill">
+            <span class="pulse-dot"></span>
+            <span>HTTP 410 • GONE</span>
+          </div>
+          <div class="node-tag">GATEWAY: EDGE-ME-04</div>
+        </div>
+
+        <div class="icon-wrapper">
+          <div class="icon-ring"></div>
+          <svg class="error-svg" viewBox="0 0 52 52" aria-hidden="true">
+            <circle class="draw-circle" cx="26" cy="26" r="23" />
+            <path class="draw-cross" d="M18 18 L34 34" />
+            <path class="draw-cross" d="M34 18 L18 34" />
+          </svg>
+        </div>
+
+        <div class="error-heading">
+          <h1>تم فتح هذا الرابط مسبقاً</h1>
+          <p>
+            عذراً، هذا الرابط مخصص للاستخدام مرة واحدة فقط. تشير سجلات النظام إلى أنه قد تم الوصول إليه واستهلاك صلاحيته بالفعل، ولأسباب أمنية تم تعطيل المحتوى تلقائياً.
+          </p>
+        </div>
+
+        <div class="meta-box">
+          <div class="meta-row">
+            <span class="meta-label">حالة الرابط</span>
+            <span class="meta-value danger-text">مُستهلك (Revoked)</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">توقيت أول فتح</span>
+            <span class="meta-value mono" id="first-open-time">--</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">عدد محاولات الوصول</span>
+            <span class="meta-value mono" id="attempt-count">2</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-label">رقم المرجع (Trace ID)</span>
+            <span class="meta-value mono" id="trace-id">--</span>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" id="retry-btn" type="button">
+            <span class="mini-spinner" id="retry-spinner"></span>
+            <span id="retry-text">إعادة التحقق من الصلاحية</span>
+          </button>
+          <button class="btn btn-secondary" id="copy-btn" type="button">
+            نسخ رقم المرجع
+          </button>
+        </div>
+
+        <button class="tech-toggle" id="tech-toggle" type="button">
+          <span>عرض السجل التقني للخطأ</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+
+        <div class="tech-drawer" id="tech-drawer">
+          <div class="terminal-log" id="terminal-log"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      Secure Link Gateway v3.4.1 • TLS 1.3 Encrypted
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'gateway_token_session_v1';
+
+      // دالة آمنة للتعامل مع localStorage
+      function getSessionData() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) return JSON.parse(saved);
+        } catch (e) {}
+        return null;
+      }
+
+      function saveSessionData(data) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (e) {}
+      }
+
+      // توليد رقم تتبع عشوائي واقعي
+      function generateHex(len) {
+        const chars = '0123456789ABCDEF';
+        let out = '';
+        for (let i = 0; i < len; i++) {
+          out += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return out;
+      }
+
+      // حساب هاش بسيط لبيانات المتصفح لإضافة واقعية للسجل التقني
+      function simpleHash(str) {
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+        }
+        return ('0000000' + (h >>> 0).toString(16)).slice(-8).toUpperCase();
+      }
+
+      function formatTimestamp(ms) {
+        const d = new Date(ms);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      // تهيئة أو تحديث سجل الجلسة
+      let session = getSessionData();
+      if (!session) {
+        // جعل وقت "أول فتح" قبل اللحظة الحالية بـ 11 إلى 38 دقيقة عشوائياً
+        const fakeOffsetMinutes = Math.floor(Math.random() * 28) + 11;
+        const firstOpenedMs = Date.now() - fakeOffsetMinutes * 60 * 1000;
+        session = {
+          traceId: `REQ-${generateHex(4)}-${generateHex(4)}-${generateHex(4)}`,
+          tokenHash: `tk_live_${generateHex(10).toLowerCase()}`,
+          firstOpenedMs: firstOpenedMs,
+          attempts: 2
+        };
+      } else {
+        session.attempts += 1;
+      }
+      saveSessionData(session);
+
+      // عناصر الصفحة
+      const loadingView = document.getElementById('loading-view');
+      const errorView = document.getElementById('error-view');
+      const mainCard = document.getElementById('main-card');
+      const loadingStep = document.getElementById('loading-step');
+      const progressBar = document.getElementById('progress-bar');
+      const firstOpenEl = document.getElementById('first-open-time');
+      const attemptCountEl = document.getElementById('attempt-count');
+      const traceIdEl = document.getElementById('trace-id');
+      const terminalLog = document.getElementById('terminal-log');
+      const retryBtn = document.getElementById('retry-btn');
+      const retrySpinner = document.getElementById('retry-spinner');
+      const retryText = document.getElementById('retry-text');
+      const copyBtn = document.getElementById('copy-btn');
+      const techToggle = document.getElementById('tech-toggle');
+      const techDrawer = document.getElementById('tech-drawer');
+      const toastEl = document.getElementById('toast');
+
+      function updateLogUI() {
+        firstOpenEl.textContent = formatTimestamp(session.firstOpenedMs);
+        attemptCountEl.textContent = session.attempts;
+        traceIdEl.textContent = session.traceId;
+
+        const uaFingerprint = simpleHash(navigator.userAgent + screen.width + screen.height);
+        const currentIso = new Date().toISOString();
+
+        terminalLog.innerHTML = [
+          `<span class="k">STATUS:</span>      <span class="v-err">410 GONE (ERR_LINK_ALREADY_CONSUMED)</span>`,
+          `<span class="k">TOKEN_ID:</span>    <span class="v-str">${session.tokenHash}</span>`,
+          `<span class="k">TRACE_ID:</span>    <span class="v-str">${session.traceId}</span>`,
+          `<span class="k">FIRST_USE:</span>   <span class="v-str">${new Date(session.firstOpenedMs).toISOString()}</span>`,
+          `<span class="k">LAST_TRY:</span>    <span class="v-str">${currentIso}</span>`,
+          `<span class="k">CLIENT_FP:</span>   <span class="v-str">FP-${uaFingerprint}</span>`,
+          `<span class="k">ACTION:</span>      <span class="v-err">ACCESS_DENIED_PERMANENT</span>`
+        ].join('<br>');
+      }
+
+      let toastTimer;
+      function showToast(msg, isError = false) {
+        clearTimeout(toastTimer);
+        toastEl.textContent = msg;
+        toastEl.className = 'toast show' + (isError ? ' error-toast' : '');
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 3000);
+      }
+
+      // تسلسل الأنيميشن المبدئي
+      const steps = [
+        { time: 150, pct: '28%', text: 'إنشاء اتصال مشفر بالخادم...' },
+        { time: 750, pct: '64%', text: 'فحص التوقيع الرقمي للرابط...' },
+        { time: 1350, pct: '89%', text: 'التحقق من سجل الاستخدام في قاعدة البيانات...' },
+        { time: 1950, pct: '100%', text: 'تنبيه: تم اكتشاف استخدام مسبق للرابط!', fail: true }
+      ];
+
+      steps.forEach((s) => {
+        setTimeout(() => {
+          progressBar.style.width = s.pct;
+          loadingStep.textContent = s.text;
+          if (s.fail) {
+            progressBar.classList.add('fail');
+            loadingStep.style.color = '#f87171';
+          }
+        }, s.time);
+      });
+
+      setTimeout(() => {
+        updateLogUI();
+        loadingView.style.display = 'none';
+        errorView.style.display = 'block';
+        document.body.classList.add('error-state');
+        mainCard.classList.add('shake');
+      }, 2400);
+
+      // زرار إعادة التحقق
+      retryBtn.addEventListener('click', () => {
+        retryBtn.disabled = true;
+        retrySpinner.style.display = 'inline-block';
+        retryText.textContent = 'جاري إعادة الفحص...';
+
+        setTimeout(() => {
+          session.attempts += 1;
+          saveSessionData(session);
+          updateLogUI();
+
+          retryBtn.disabled = false;
+          retrySpinner.style.display = 'none';
+          retryText.textContent = 'إعادة التحقق من الصلاحية';
+
+          mainCard.classList.remove('shake');
+          void mainCard.offsetWidth; // إعادة تفعيل أنيميشن الاهتزاز
+          mainCard.classList.add('shake');
+
+          showToast('رفض الخادم الطلب: الرابط مُستهلك بالفعل (HTTP 410)', true);
+        }, 1150);
+      });
+
+      // زرار النسخ
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(session.traceId);
+          showToast('تم نسخ رقم المرجع: ' + session.traceId);
+        } catch (e) {
+          showToast('رقم المرجع: ' + session.traceId);
+        }
+      });
+
+      // فتح/إغلاق التفاصيل التقنية
+      techToggle.addEventListener('click', () => {
+        techToggle.classList.toggle('open');
+        techDrawer.classList.toggle('open');
+      });
+    })();
+  </script>
+</body>
+</html>
