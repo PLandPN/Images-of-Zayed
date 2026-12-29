@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>410 Gone | الرابط غير صالح</title>
+  <!-- عدّل السطور دي لأي عنوان ووصف عايزهم يظهروا في معاينة الواتس -->
+  <title>معرض الصور</title>
+  <meta property="og:title" content="معرض الصور" />
+  <meta property="og:description" content="اضغط لفتح وعرض الصور المشتركة." />
+  <meta property="og:type" content="website" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
@@ -18,7 +23,6 @@
       --danger: #ef4444;
       --danger-soft: rgba(239, 68, 68, 0.12);
       --danger-border: rgba(239, 68, 68, 0.35);
-      --success: #22c55e;
     }
 
     * {
@@ -40,7 +44,6 @@
       position: relative;
     }
 
-    /* خلفية شبكية متحركة */
     .bg-grid {
       position: fixed;
       inset: 0;
@@ -212,7 +215,6 @@
       direction: ltr;
     }
 
-    /* أيقونة الخطأ المتحركة */
     .icon-wrapper {
       width: 82px;
       height: 82px;
@@ -288,7 +290,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 9px 0;
+      padding: 10px 0;
       border-bottom: 1px dashed rgba(148, 163, 184, 0.12);
       font-size: 0.87rem;
       gap: 12px;
@@ -305,17 +307,19 @@
 
     .meta-label {
       color: var(--text-muted);
+      white-space: nowrap;
     }
 
     .meta-value {
       font-weight: 600;
       color: var(--text-main);
       text-align: left;
+      white-space: nowrap;
     }
 
     .meta-value.mono {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       direction: ltr;
     }
 
@@ -421,7 +425,7 @@
     }
 
     .tech-drawer.open {
-      max-height: 260px;
+      max-height: 240px;
     }
 
     .terminal-log {
@@ -564,15 +568,7 @@
             <span class="meta-value danger-text">مُستهلك (Revoked)</span>
           </div>
           <div class="meta-row">
-            <span class="meta-label">توقيت أول فتح</span>
-            <span class="meta-value mono" id="first-open-time">--</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-label">عدد محاولات الوصول</span>
-            <span class="meta-value mono" id="attempt-count">2</span>
-          </div>
-          <div class="meta-row">
-            <span class="meta-label">رقم المرجع (Trace ID)</span>
+            <span class="meta-label">رقم المرجع</span>
             <span class="meta-value mono" id="trace-id">--</span>
           </div>
         </div>
@@ -609,9 +605,8 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'gateway_token_session_v1';
+      const STORAGE_KEY = 'gateway_token_session_v2';
 
-      // دالة آمنة للتعامل مع localStorage
       function getSessionData() {
         try {
           const saved = localStorage.getItem(STORAGE_KEY);
@@ -626,7 +621,6 @@
         } catch (e) {}
       }
 
-      // توليد رقم تتبع عشوائي واقعي
       function generateHex(len) {
         const chars = '0123456789ABCDEF';
         let out = '';
@@ -636,7 +630,6 @@
         return out;
       }
 
-      // حساب هاش بسيط لبيانات المتصفح لإضافة واقعية للسجل التقني
       function simpleHash(str) {
         let h = 2166136261;
         for (let i = 0; i < str.length; i++) {
@@ -646,37 +639,27 @@
         return ('0000000' + (h >>> 0).toString(16)).slice(-8).toUpperCase();
       }
 
-      function formatTimestamp(ms) {
-        const d = new Date(ms);
-        const pad = (n) => String(n).padStart(2, '0');
-        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-      }
+      // قراءة التوكن من الرابط لو موجود عشان السجل يبان مطابق للرابط المبعوت
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlToken = urlParams.get('token');
 
-      // تهيئة أو تحديث سجل الجلسة
       let session = getSessionData();
       if (!session) {
-        // جعل وقت "أول فتح" قبل اللحظة الحالية بـ 11 إلى 38 دقيقة عشوائياً
-        const fakeOffsetMinutes = Math.floor(Math.random() * 28) + 11;
-        const firstOpenedMs = Date.now() - fakeOffsetMinutes * 60 * 1000;
         session = {
           traceId: `REQ-${generateHex(4)}-${generateHex(4)}-${generateHex(4)}`,
-          tokenHash: `tk_live_${generateHex(10).toLowerCase()}`,
-          firstOpenedMs: firstOpenedMs,
-          attempts: 2
+          tokenHash: urlToken || `tk_live_${generateHex(10).toLowerCase()}`
         };
-      } else {
-        session.attempts += 1;
+        saveSessionData(session);
+      } else if (urlToken && session.tokenHash !== urlToken) {
+        session.tokenHash = urlToken;
+        saveSessionData(session);
       }
-      saveSessionData(session);
 
-      // عناصر الصفحة
       const loadingView = document.getElementById('loading-view');
       const errorView = document.getElementById('error-view');
       const mainCard = document.getElementById('main-card');
       const loadingStep = document.getElementById('loading-step');
       const progressBar = document.getElementById('progress-bar');
-      const firstOpenEl = document.getElementById('first-open-time');
-      const attemptCountEl = document.getElementById('attempt-count');
       const traceIdEl = document.getElementById('trace-id');
       const terminalLog = document.getElementById('terminal-log');
       const retryBtn = document.getElementById('retry-btn');
@@ -688,19 +671,13 @@
       const toastEl = document.getElementById('toast');
 
       function updateLogUI() {
-        firstOpenEl.textContent = formatTimestamp(session.firstOpenedMs);
-        attemptCountEl.textContent = session.attempts;
         traceIdEl.textContent = session.traceId;
-
         const uaFingerprint = simpleHash(navigator.userAgent + screen.width + screen.height);
-        const currentIso = new Date().toISOString();
 
         terminalLog.innerHTML = [
           `<span class="k">STATUS:</span>      <span class="v-err">410 GONE (ERR_LINK_ALREADY_CONSUMED)</span>`,
           `<span class="k">TOKEN_ID:</span>    <span class="v-str">${session.tokenHash}</span>`,
           `<span class="k">TRACE_ID:</span>    <span class="v-str">${session.traceId}</span>`,
-          `<span class="k">FIRST_USE:</span>   <span class="v-str">${new Date(session.firstOpenedMs).toISOString()}</span>`,
-          `<span class="k">LAST_TRY:</span>    <span class="v-str">${currentIso}</span>`,
           `<span class="k">CLIENT_FP:</span>   <span class="v-str">FP-${uaFingerprint}</span>`,
           `<span class="k">ACTION:</span>      <span class="v-err">ACCESS_DENIED_PERMANENT</span>`
         ].join('<br>');
@@ -716,7 +693,6 @@
         }, 3000);
       }
 
-      // تسلسل الأنيميشن المبدئي
       const steps = [
         { time: 150, pct: '28%', text: 'إنشاء اتصال مشفر بالخادم...' },
         { time: 750, pct: '64%', text: 'فحص التوقيع الرقمي للرابط...' },
@@ -737,36 +713,31 @@
 
       setTimeout(() => {
         updateLogUI();
+        document.title = '410 Gone | تم فتح الرابط مسبقاً';
         loadingView.style.display = 'none';
         errorView.style.display = 'block';
         document.body.classList.add('error-state');
         mainCard.classList.add('shake');
       }, 2400);
 
-      // زرار إعادة التحقق
       retryBtn.addEventListener('click', () => {
         retryBtn.disabled = true;
         retrySpinner.style.display = 'inline-block';
         retryText.textContent = 'جاري إعادة الفحص...';
 
         setTimeout(() => {
-          session.attempts += 1;
-          saveSessionData(session);
-          updateLogUI();
-
           retryBtn.disabled = false;
           retrySpinner.style.display = 'none';
           retryText.textContent = 'إعادة التحقق من الصلاحية';
 
           mainCard.classList.remove('shake');
-          void mainCard.offsetWidth; // إعادة تفعيل أنيميشن الاهتزاز
+          void mainCard.offsetWidth;
           mainCard.classList.add('shake');
 
           showToast('رفض الخادم الطلب: الرابط مُستهلك بالفعل (HTTP 410)', true);
         }, 1150);
       });
 
-      // زرار النسخ
       copyBtn.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(session.traceId);
@@ -776,7 +747,6 @@
         }
       });
 
-      // فتح/إغلاق التفاصيل التقنية
       techToggle.addEventListener('click', () => {
         techToggle.classList.toggle('open');
         techDrawer.classList.toggle('open');
